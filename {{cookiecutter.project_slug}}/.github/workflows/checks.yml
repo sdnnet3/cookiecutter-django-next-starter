@@ -1,0 +1,50 @@
+name: Project checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_DB: app_db
+          POSTGRES_USER: app_db
+          POSTGRES_PASSWORD: ci-only-{% raw %}${{ github.run_id }}{% endraw %}
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app_db -d app_db"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Django checks and tests
+        working-directory: backend
+        env:
+          DB_HOST: 127.0.0.1
+          APP_DB_PASSWORD: ci-only-{% raw %}${{ github.run_id }}{% endraw %}
+        run: |
+          export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(48))')"
+          python -m pip install -r requirements.txt
+          python manage.py makemigrations --check --dry-run
+          python manage.py test
+          DJANGO_ALLOWED_HOSTS=example.invalid python manage.py check --settings=config.production
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Next.js checks and build
+        working-directory: frontend
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm run build

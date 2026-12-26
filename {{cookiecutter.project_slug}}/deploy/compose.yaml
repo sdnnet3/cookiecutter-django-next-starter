@@ -1,0 +1,65 @@
+name: {{ cookiecutter.project_slug }}-prod
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+services:
+  db:
+    logging: *logging
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app_db -d app_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  backend:
+    logging: *logging
+    networks:
+      default:
+      edge:
+        aliases: [{{ cookiecutter.project_slug }}-backend]
+    user: "1000:101"
+    build:
+      context: ../backend
+      dockerfile: ../deploy/backend.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DJANGO_SETTINGS_MODULE: config.production
+      TRUST_NGINX: '1'
+      DJANGO_ALLOWED_HOSTS: {{ cookiecutter.production_domain }}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      DB_HOST: db
+      DB_USER: app_db
+    volumes:
+      - static:/app/staticfiles
+    command: ["gunicorn", "config.wsgi:application", "--workers", "2", "--bind", "0.0.0.0:8000", "--umask", "007", "--access-logfile", "-"]
+  web:
+    logging: *logging
+    networks:
+      default:
+      edge:
+        aliases: [{{ cookiecutter.project_slug }}-web]
+    build:
+      context: ../frontend
+      dockerfile: ../deploy/frontend.Dockerfile
+    restart: unless-stopped
+    environment:
+      DJANGO_URL: https://{{ cookiecutter.production_domain }}
+volumes:
+  db:
+  static:
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-django-edge}

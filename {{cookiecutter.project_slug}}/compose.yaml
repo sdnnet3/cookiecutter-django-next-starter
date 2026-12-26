@@ -1,0 +1,51 @@
+name: {{ cookiecutter.project_slug }}
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python3 scripts/init-env.py}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run python3 scripts/init-env.py}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app_db -d app_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: ./backend
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Generate a local .env as described in README.md}
+      DB_HOST: db
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run python3 scripts/init-env.py}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    ports:
+      - "127.0.0.1:{{ cookiecutter.backend_port }}:8000"
+    command: sh -ec 'python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000'
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  frontend:
+    image: node:24-bookworm-slim
+    working_dir: /app
+    user: node
+    environment:
+      DJANGO_URL: http://backend:8000
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "127.0.0.1:{{ cookiecutter.frontend_port }}:3000"
+    command: sh -ec 'if [ ! -x node_modules/.bin/next ]; then npm ci; fi; exec npm run dev'
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  postgres_data:

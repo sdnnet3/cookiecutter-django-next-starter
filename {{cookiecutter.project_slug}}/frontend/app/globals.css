@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #faf7ef;
+  --color-brand: #153d30;
+  --color-brand-hover: #275a46;
+  --color-on-brand: #fffdf6;
+  --color-accent: #aa4222;
+  --color-divider: #ced3c6;
+  --color-surface: #fffef9;
+  --color-field: #83978a;
+  --color-focus: #b24b2a;
+  --color-error: #96351b;
+  --color-success: #338344;
+  --font-display: Georgia, serif;
+  --font-sans: system-ui, sans-serif;
+}
+
+@layer base {
+  body { @apply bg-canvas font-sans text-brand; }
+  a { @apply underline underline-offset-4; }
+  button { @apply cursor-pointer disabled:cursor-wait disabled:opacity-65; }
+  :focus-visible { @apply outline-3 outline-offset-3 outline-focus; }
+}
+
+@layer components {
+  .page-shell { @apply mx-auto flex min-h-svh w-[86%] max-w-[68rem] flex-col; }
+  .page-bar { @apply flex flex-wrap items-center justify-between gap-3 py-6 text-sm; }
+  .wordmark { @apply text-[1.4rem] font-bold tracking-[-0.06em]; }
+  .eyebrow { @apply text-xs font-bold tracking-[0.16em] uppercase; }
+  .headline { @apply font-display font-medium leading-[0.98] tracking-[-0.055em]; }
+  .primary-action {
+    @apply inline-block rounded-full bg-brand px-6 py-3 font-semibold text-on-brand no-underline hover:bg-brand-hover;
+  }
+  .text-field {
+    @apply block w-full min-w-0 rounded-[0.6rem] border border-field bg-surface px-4 py-3.5;
+  }
+}

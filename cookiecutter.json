@@ -1,0 +1,7 @@
+{
+  "project_name": "Example Project",
+  "project_slug": "{{ cookiecutter.project_name | lower | replace(' ', '_') }}",
+  "frontend_port": "3001",
+  "backend_port": "8001",
+  "production_domain": "example.invalid"
+}

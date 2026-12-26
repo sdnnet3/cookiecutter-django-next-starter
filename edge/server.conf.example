@@ -1,0 +1,7 @@
+# Copy to ~/.config/cookiecutter-django-next-starter/server.conf and chmod 600.
+# Literal values only. Use an IPv4 address or a DNS hostname with a single A record.
+SERVER_HOST=192.0.2.10
+SSH_USER=operator
+SSH_KEY=~/.ssh/id_ed25519
+PROTECTED_SLUG=primary
+PROTECTED_DOMAIN=primary.example.com
